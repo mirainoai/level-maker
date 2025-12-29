@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <!--
+    ゲーム要件: スマホ対応（タップ操作、レスポンシブレイアウト）
+    -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Level Maker</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --panel-bg: #2d2d2d;
+            --accent-color: #3b82f6;
+            --accent-hover: #2563eb;
+            --text-color: #e5e5e5;
+            --border-color: #404040;
+            --grid-line: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        header {
+            height: 60px;
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 0;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+        }
+
+        button {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        button:hover {
+            background-color: var(--border-color);
+            transform: translateY(-1px);
+        }
+
+        button.primary {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+            color: white;
+            box-shadow: 0 4px 6px rgba(59, 130, 246, 0.2);
+        }
+
+        button.primary:hover {
+            background-color: var(--accent-hover);
+            box-shadow: 0 6px 8px rgba(59, 130, 246, 0.3);
+        }
+
+        /* Main Workspace */
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Palette Sidebar */
+        .palette {
+            width: 260px;
+            background-color: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .tool-group h3 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #9ca3af;
+            margin: 0 0 12px 0;
+        }
+
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 10px;
+        }
+
+        .tool-btn {
+            aspect-ratio: 1;
+            background-color: #383838;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .tool-btn:hover {
+            background-color: #454545;
+        }
+
+        .tool-btn.active {
+            border-color: var(--accent-color);
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+
+        .tool-icon {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        .tool-label {
+            font-size: 10px;
+            color: #d1d5db;
+        }
+
+        /* Canvas Area */
+        .workspace {
+            flex: 1;
+            background-color: #121212;
+            background-image:
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 32px 32px;
+            position: relative;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: crosshair;
+        }
+
+        #gameCanvas {
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+            background-color: #000;
+            touch-action: none;
+        }
+
+        /* Modal/Overlay */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal {
+            background: var(--panel-bg);
+            padding: 30px;
+            border-radius: 12px;
+            width: 80%;
+            max-width: 600px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-color);
+        }
+
+        .modal h2 {
+            margin-top: 0;
+            color: var(--text-color);
+        }
+
+        textarea {
+            width: 100%;
+            height: 300px;
+            background: #1a1a1a;
+            border: 1px solid var(--border-color);
+            color: #a78bfa;
+            font-family: 'Fira Code', monospace;
+            padding: 10px;
+            border-radius: 6px;
+            resize: none;
+            margin: 15px 0;
+        }
+
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--accent-color);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 6px;
+            transform: translateY(100px);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .notification.show {
+            transform: translateY(0);
+        }
+
+        /* Mobile Controls */
+        .mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        body.playing .mobile-controls {
+            display: flex;
+        }
+
+        @media (min-width: 769px) {
+            body.playing .mobile-controls {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            main {
+                flex-direction: column-reverse;
+            }
+
+            .palette {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                overflow-x: auto;
+                overflow-y: hidden;
+                padding: 10px;
+                box-sizing: border-box;
+                border-right: none;
+                border-top: 1px solid var(--border-color);
+            }
+
+            .tool-group {
+                display: flex;
+                flex-direction: column;
+                min-width: max-content;
+                margin-right: 15px;
+            }
+
+            .tools-grid {
+                display: flex;
+                gap: 8px;
+            }
+
+            .tool-btn {
+                width: 40px;
+                height: 40px;
+            }
+
+            .palette>div:last-child {
+                display: none;
+            }
+        }
+
+        .d-pad,
+        .action-pad {
+            pointer-events: auto;
+            display: flex;
+            gap: 15px;
+        }
+
+        .mobile-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            touch-action: none;
+            -webkit-user-select: none;
+        }
+
+        .mobile-btn:active {
+            background: rgba(255, 255, 255, 0.4);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Level Maker</h1>
+        <div class="controls">
+            <button id="btnPlay" onclick="togglePlayMode()">
+                <span>▶</span> Play
+            </button>
+            <button id="btnClear" onclick="clearLevel()">
+                <span>🗑</span> Clear
+            </button>
+            <button class="primary" onclick="exportGame()">
+                <span>⬇</span> Export HTML
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <div class="palette">
+            <div class="tool-group">
+                <h3>Terrain</h3>
+                <div class="tools-grid">
+                    <button class="tool-btn active" onclick="selectTool(1)" data-id="1" title="Ground">
+                        <span class="tool-icon">🟫</span>
+                        <span class="tool-label">Ground</span>
+                    </button>
+                    <button class="tool-btn" onclick="selectTool(9)" data-id="9" title="Hard Block">
+                        <span class="tool-icon">⬛</span>
+                        <span class="tool-label">Hard</span>
+                    </button>
+                    <button class="tool-btn" onclick="selectTool(7)" data-id="7" title="Brick">
+                        <span class="tool-icon">🧱</span>
+                        <span class="tool-label">Brick</span>
+                    </button>
+                    <button class="tool-btn" onclick="selectTool(6)" data-id="6" title="Question">
+                        <span class="tool-icon">❓</span>
+                        <span class="tool-label">Q-Block</span>
+                    </button>
+
+                    <button class="tool-btn" onclick="selectTool(10)" data-id="10" title="Spike">
+                        <span class="tool-icon">🔺</span>
+                        <span class="tool-label">Spike</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="tool-group">
+                <h3>Entities</h3>
+                <div class="tools-grid">
+                    <button class="tool-btn" onclick="selectTool(2)" data-id="2" title="Player Start">
+                        <span class="tool-icon">😎</span>
+                        <span class="tool-label">Start</span>
+                    </button>
+                    <button class="tool-btn" onclick="selectTool(5)" data-id="5" title="Goal">
+                        <span class="tool-icon"></span>
+                        <span class="tool-label">Goal</span>
+                    </button>
+                    <button class="tool-btn" onclick="selectTool(8)" data-id="8" title="Coin">
+                        <span class="tool-icon">🪙</span>
+                        <span class="tool-label">Coin</span>
+                    </button>
+                    <button class="tool-btn" onclick="selectTool(13)" data-id="13" title="Mushroom">
+                        <span class="tool-icon">🍄</span>
+                        <span class="tool-label">Mush</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="tool-group">
+                <h3>Enemies</h3>
+                <div class="tools-grid">
+                    <button class="tool-btn" onclick="selectTool(3)" data-id="3" title="Goomba">
+                        <span class="tool-icon">👾</span>
+                        <span class="tool-label">Goomba</span>
+                    </button>
+
+                    <button class="tool-btn" onclick="selectTool(12)" data-id="12" title="Piranha">
+                        <span class="tool-icon">🌷</span>
+                        <span class="tool-label">Plant</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="tool-group">
+                <h3>Tools</h3>
+                <div class="tools-grid">
+                    <button class="tool-btn" onclick="selectTool(0)" data-id="0">
+                        <span class="tool-icon">🧹</span>
+                        <span class="tool-label">Erase</span>
+                    </button>
+                </div>
+            </div>
+
+            <div style="margin-top: auto; font-size: 0.8em; color: gray;">
+                <p><strong>Controls in Play Mode:</strong></p>
+                <p>← → : Move</p>
+                <p>Space/Z : Jump</p>
+                <p>Esc : Edit Mode</p>
+            </div>
+        </div>
+
+        <div class="workspace" id="workspace">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+    </main>
+
+    <div class="mobile-controls">
+        <div class="d-pad">
+            <button class="mobile-btn" oncontextmenu="return false;" id="btnLeft">←</button>
+            <button class="mobile-btn" oncontextmenu="return false;" id="btnRight">→</button>
+        </div>
+        <div class="action-pad">
+            <button class="mobile-btn" oncontextmenu="return false;" id="btnAction">B</button>
+            <button class="mobile-btn" oncontextmenu="return false;" id="btnJump">A</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="exportOverlay">
+        <div class="modal">
+            <h2>Game Code Exported</h2>
+            <p>Copy the code below effectively save this game as a standalone HTML file.</p>
+            <textarea id="exportCode" readonly></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button onclick="document.getElementById('exportOverlay').style.display='none'">Close</button>
+                <button class="primary" onclick="copyToClipboard()">Copy to Clipboard</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification">Copied to clipboard!</div>
+
+    <script>
+        // --- Constants & Config ---
+        const TILE_SIZE = 32;
+        const ROWS = 20;
+        const COLS = 1000;
+        const GRAVITY = 0.5;
+        const FRIC = 0.8;
+        const ACCEL = 0.5;
+        const JUMP_POWER = -10;
+
+        // --- State ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const workspace = document.getElementById('workspace');
+
+        let isEditing = true;
+        let currentTool = 1; // 1: Block
+        let isMouseDown = false;
+
+        // Level Data: 0=Empty, 1=Block, 2=PlayerStart, 3=Enemy, 4=Platform, 5=Goal
+        let levelMap = [];
+
+        // Game Runtime State
+        let player = { x: 0, y: 0, vx: 0, vy: 0, w: 24, h: 24, grounded: false, dead: false, win: false, isBig: false };
+        let enemies = [];
+        let items = [];
+        let particles = [];
+        let cameraX = 0;
+        let gameWidth = 0;
+        let gameHeight = 0;
+
+        // Assets / Visuals
+        const COLORS = {
+            0: '#000000', // Empty (Sky)
+            1: '#8B4513', // Ground
+            2: '#4ade80', // Player (Start marker)
+            3: '#ef4444', // Goomba
+            4: '#22c55e', // Pipe
+            5: '#facc15', // Goal
+            6: '#fbbf24', // Question Block
+            7: '#b45309', // Brick
+            8: '#fcd34d', // Coin
+            9: '#475569', // Hard Block
+            10: '#9ca3af', // Spike
+            11: '#16a34a', // Koopa
+            12: '#ef4444', // Piranha
+            13: '#ef4444', // Mushroom Item
+            99: '#78350f'  // Used Block
+        };
+
+        function init() {
+            // Init Canvas
+            canvas.width = COLS * TILE_SIZE;
+            canvas.height = ROWS * TILE_SIZE;
+
+            // Init Map
+            clearLevel();
+
+            // Event Listeners
+            canvas.addEventListener('mousedown', handleInput);
+            canvas.addEventListener('mousemove', handleInput);
+            canvas.addEventListener('mouseup', () => isMouseDown = false);
+            canvas.addEventListener('mouseleave', () => isMouseDown = false);
+            canvas.addEventListener('touchstart', handleInput, { passive: false });
+            canvas.addEventListener('touchmove', handleInput, { passive: false });
+            canvas.addEventListener('touchend', handleInput);
+
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+
+            // Mobile Controls
+            setupMobileBtn('btnLeft', 'ArrowLeft');
+            setupMobileBtn('btnRight', 'ArrowRight');
+            setupMobileBtn('btnJump', 'Space');
+            setupMobileBtn('btnAction', 'KeyZ');
+
+            // Loop
+            requestAnimationFrame(gameLoop);
+        }
+
+        function clearLevel() {
+            levelMap = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+            // No default floor
+
+            // Default start
+            levelMap[ROWS - 3][2] = 2;
+            // No default goal - user places it
+
+        }
+
+        function selectTool(id) {
+            currentTool = id;
+            document.querySelectorAll('.tool-btn').forEach(b => {
+                b.classList.remove('active');
+                if (parseInt(b.dataset.id) === id) b.classList.add('active');
+            });
+        }
+
+        function setupMobileBtn(id, code) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            const handler = (val) => (e) => {
+                if (e.cancelable) e.preventDefault();
+                keys[code] = val;
+            };
+            btn.addEventListener('touchstart', handler(true), { passive: false });
+            btn.addEventListener('touchend', handler(false), { passive: false });
+            btn.addEventListener('mousedown', handler(true));
+            btn.addEventListener('mouseup', handler(false));
+            btn.addEventListener('mouseleave', handler(false));
+        }
+
+        // --- Editor Logic ---
+        function handleInput(e) {
+            if (!isEditing) return;
+
+            let clientX, clientY;
+            if (e.type.startsWith('touch')) {
+                e.preventDefault();
+                if (e.touches.length > 0) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                    isMouseDown = true;
+                } else {
+                    isMouseDown = false;
+                    return;
+                }
+            } else {
+                if (e.type === 'mousedown') isMouseDown = true;
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            if (isMouseDown) {
+                const rect = canvas.getBoundingClientRect();
+                const x = Math.floor((clientX - rect.left) / (rect.width / canvas.width));
+                const y = Math.floor((clientY - rect.top) / (rect.height / canvas.height));
+
+                const c = Math.floor(x / TILE_SIZE);
+                const r = Math.floor(y / TILE_SIZE);
+
+                if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
+                    // Special handling for uniques
+                    if (currentTool === 2) { // Player Start - remove others
+                        for (let rr = 0; rr < ROWS; rr++)
+                            for (let cc = 0; cc < COLS; cc++)
+                                if (levelMap[rr][cc] === 2) levelMap[rr][cc] = 0;
+                    }
+
+                    levelMap[r][c] = currentTool;
+                }
+            }
+        }
+
+        // --- Game Logic ---
+        let keys = {};
+        function handleKeyDown(e) {
+            keys[e.code] = true;
+            if (e.code === 'Escape') togglePlayMode(true); // force edit
+        }
+        function handleKeyUp(e) {
+            keys[e.code] = false;
+        }
+
+        function togglePlayMode(forceEdit = false) {
+            if (isEditing && !forceEdit) {
+                // Start Game
+                document.body.classList.add('playing');
+
+                // Switch Canvas to Viewport Size
+                gameWidth = workspace.clientWidth;
+                gameHeight = workspace.clientHeight;
+                canvas.style.width = gameWidth + 'px';
+                canvas.style.height = gameHeight + 'px';
+                canvas.width = gameWidth;
+                canvas.height = gameHeight;
+
+                // Parse level
+                enemies = [];
+                items = [];
+                particles = [];
+                player.dead = false;
+                player.win = false;
+                player.isBig = false;
+                player.w = 24; player.h = 24; // Reset size
+                player.vx = 0;
+                player.vy = 0;
+
+                let startFound = false;
+
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        let tile = levelMap[r][c];
+                        if (tile === 2) {
+                            player.x = c * TILE_SIZE + 4;
+                            player.y = r * TILE_SIZE + (TILE_SIZE - player.h);
+                            startFound = true;
+                        } else if (tile === 3) {
+                            enemies.push({ x: c * TILE_SIZE, y: r * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE, vx: -1, vy: 0, type: 'goomba' });
+                        } else if (tile === 12) {
+                            enemies.push({ x: c * TILE_SIZE + 4, y: r * TILE_SIZE + 8, w: 24, h: 24, vx: 0, vy: 0, type: 'piranha' });
+                        } else if (tile === 13) {
+                            // Mushroom placed directly
+                            items.push({ x: c * TILE_SIZE, y: r * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE, vx: 1, vy: 0, type: 13 });
+                            levelMap[r][c] = 0; // Remove from map so it's an entity
+                        }
+                    }
+                }
+                if (!startFound) {
+                    player.x = 2 * TILE_SIZE;
+                    player.y = 2 * TILE_SIZE;
+                }
+
+                // Init Camera
+                cameraX = Math.max(0, Math.min(player.x - gameWidth / 2, (COLS * TILE_SIZE) - gameWidth));
+
+                isEditing = false;
+                document.getElementById('btnPlay').innerHTML = "<span>⏹</span> Stop";
+                canvas.style.cursor = 'none';
+            } else {
+                // Stop Game
+                isEditing = true;
+                document.body.classList.remove('playing');
+
+                // Restore Canvas
+                canvas.style.width = '';
+                canvas.style.height = '';
+                canvas.width = COLS * TILE_SIZE;
+                canvas.height = ROWS * TILE_SIZE;
+
+                document.getElementById('btnPlay').innerHTML = "<span>▶</span> Play";
+                canvas.style.cursor = 'crosshair';
+            }
+        }
+
+        function gameLoop() {
+            // Clear
+            ctx.fillStyle = '#000'; // Sky color
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (isEditing) {
+                drawGrid();
+                drawLevel();
+                drawHighlight();
+            } else {
+                updateGame();
+                drawGame();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function drawLevel() {
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    let tile = levelMap[r][c];
+                    if (tile !== 0) {
+                        drawTile(tile, c * TILE_SIZE, r * TILE_SIZE);
+                    }
+                }
+            }
+        }
+
+        function drawTile(type, x, y) {
+            ctx.fillStyle = COLORS[type] || '#fff';
+
+            if (type === 1) { // Ground
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                // Grass top
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(x, y, TILE_SIZE, 6);
+                // Texture details
+                ctx.fillStyle = '#5c2d0c';
+                ctx.fillRect(x + 4, y + 10, 4, 4);
+                ctx.fillRect(x + 20, y + 20, 6, 6);
+            } else if (type === 9) { // Hard Block
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                ctx.beginPath();
+                ctx.moveTo(x, y); ctx.lineTo(x + TILE_SIZE, y + TILE_SIZE);
+                ctx.moveTo(x + TILE_SIZE, y); ctx.lineTo(x, y + TILE_SIZE);
+                ctx.stroke();
+            } else if (type === 2) { // Player Start
+                ctx.globalAlpha = 0.5;
+                ctx.fillStyle = '#4ade80';
+                ctx.fillRect(x + 4, y + (TILE_SIZE - 24), 24, 24);
+                ctx.globalAlpha = 1.0;
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'center';
+                ctx.font = '10px sans-serif';
+                ctx.fillText('START', x + 16, y + 20);
+            } else if (type === 3) { // Goomba
+                ctx.fillStyle = '#ef4444'; // Body
+                ctx.beginPath(); ctx.arc(x + 16, y + 16, 12, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#000'; // Feet
+                ctx.fillRect(x + 4, y + 22, 8, 8); ctx.fillRect(x + 20, y + 22, 8, 8);
+                ctx.fillStyle = '#fff'; // Eyes
+                ctx.fillRect(x + 8, y + 10, 4, 6); ctx.fillRect(x + 20, y + 10, 4, 6);
+            } else if (type === 12) { // Piranha
+                ctx.fillStyle = '#22c55e'; // Stem
+                ctx.fillRect(x + 14, y + 16, 4, 16);
+                ctx.fillStyle = '#ef4444'; // Head
+                ctx.beginPath(); ctx.arc(x + 16, y + 12, 10, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fff'; // Teeth
+                ctx.fillRect(x + 10, y + 6, 12, 4);
+            } else if (type === 5) { // Goal
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                ctx.strokeStyle = '#eab308';
+                ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                ctx.fillStyle = '#000';
+                ctx.fillText('GOAL', x + 16, y + 20);
+            } else if (type === 6) { // Question
+                ctx.fillStyle = '#fbbf24';
+                ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                ctx.fillStyle = '#b45309';
+                ctx.font = 'bold 20px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('?', x + 16, y + 24);
+                ctx.strokeStyle = '#b45309';
+                ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+            } else if (type === 7) { // Brick
+                ctx.fillStyle = '#b45309';
+                ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                ctx.beginPath();
+                ctx.moveTo(x, y + TILE_SIZE / 2); ctx.lineTo(x + TILE_SIZE, y + TILE_SIZE / 2);
+                ctx.moveTo(x + TILE_SIZE / 2, y); ctx.lineTo(x + TILE_SIZE / 2, y + TILE_SIZE);
+                ctx.stroke();
+            } else if (type === 8) { // Coin
+                ctx.fillStyle = '#fcd34d';
+                ctx.beginPath();
+                ctx.arc(x + 16, y + 16, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = 'bold 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('$', x + 16, y + 20);
+            } else if (type === 10) { // Spike
+                ctx.fillStyle = '#9ca3af';
+                ctx.beginPath();
+                ctx.moveTo(x, y + TILE_SIZE);
+                ctx.lineTo(x + TILE_SIZE / 2, y);
+                ctx.lineTo(x + TILE_SIZE, y + TILE_SIZE);
+                ctx.fill();
+            } else if (type === 99) { // Used
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                ctx.strokeStyle = '#451a03';
+                ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+            } else if (type === 13) { // Mushroom
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(x + 16, y + 16, 12, 0, Math.PI, true); // Top
+                ctx.fill();
+                ctx.fillStyle = '#fecaca';
+                ctx.fillRect(x + 10, y + 16, 12, 12); // Stem
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(x + 10, y + 8, 3, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x + 22, y + 8, 3, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        function drawGrid() {
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)'; // More visible
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+
+            // Adjust to draw across the entire potential scroll area if needed, 
+            // but for editor we usually view in window.
+            // Let's draw based on canvas size, assuming canvas is sized to world in non-play mode?
+            // In init(), canvas.width = COLS * TILE_SIZE. So this loop works for full world.
+
+            for (let x = 0; x <= canvas.width; x += TILE_SIZE) {
+                ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height);
+            }
+            for (let y = 0; y <= canvas.height; y += TILE_SIZE) {
+                ctx.moveTo(0, y); ctx.lineTo(canvas.width, y);
+            }
+            ctx.stroke();
+        }
+
+        function drawHighlight() {
+            // Find mouse position relative to canvas
+            // This requires tracking mouse move properly globally or just relying on hover effects
+            // For simplicity in this 'draw' loop which doesn't receive event:
+            // We'll skip unless we track mouseX/Y globally. 
+        }
+
+
+
+        function spawnItem(r, c) {
+            // Check overhead
+            if (levelMap[r - 1] && (levelMap[r - 1][c] === 1 || levelMap[r - 1][c] === 9)) return; // Blocked
+
+            // Spawn Mushroom moving right
+            items.push({
+                x: c * TILE_SIZE,
+                y: (r - 1) * TILE_SIZE,
+                w: TILE_SIZE,
+                h: TILE_SIZE,
+                vx: 2,
+                vy: -5, // Pop up
+                type: 13 // Mushroom id
+            });
+        }
+
+        function checkBlockHit(r, c) {
+            let tile = levelMap[r][c];
+            if (tile === 6) { // Question
+                levelMap[r][c] = 99; // Used
+                spawnItem(r, c);
+            } else if (tile === 7) { // Brick
+                if (player.isBig) {
+                    levelMap[r][c] = 0; // Break
+                    // Add particle effect logic here later
+                } else {
+                    // Bump animation would go here
+                }
+            }
+        }
+
+        // --- Physics Engine ---
+
+        function updateGame() {
+            if (player.dead || player.win) return;
+
+            // Horizontal
+            if (keys['ArrowLeft']) player.vx -= ACCEL;
+            if (keys['ArrowRight']) player.vx += ACCEL;
+            player.vx *= FRIC;
+            player.x += player.vx;
+
+            checkCollisionX(player);
+
+            // Vertical
+            player.vy += GRAVITY;
+            player.y += player.vy;
+            player.grounded = false;
+
+            checkCollisionY(player);
+
+            // Jump
+            if (player.grounded && (keys['Space'] || keys['KeyZ'] || keys['ArrowUp'])) {
+                player.vy = JUMP_POWER;
+                player.grounded = false;
+            }
+
+            // Boundaries
+            if (player.y > canvas.height + 200) die(); // added buffer
+
+            // Camera Tracking
+            let targetCamX = player.x + player.w / 2 - gameWidth / 2;
+            // Clamp
+            targetCamX = Math.max(0, Math.min(targetCamX, (COLS * TILE_SIZE) - gameWidth));
+            // Smooth blend
+            cameraX += (targetCamX - cameraX) * 0.1;
+
+            // Update Enemies
+
+            enemies.forEach(en => {
+                en.vy += GRAVITY;
+                en.x += en.vx;
+                checkCollisionX(en); // Bounce on wall
+                en.y += en.vy;
+                en.grounded = false;
+                checkCollisionY(en);
+
+                // Patrol AI Logic
+                if (en.type === 'goomba' || en.type === 'koopa') {
+                    // Wall turn logic done in checkCollisionX
+                }
+
+                // Basic Enemy Collision vs Player
+                if (rectIntersect(player, en)) {
+                    // Mario logic: if falling and above enemy, kill enemy
+                    // Check if player previous Y was above enemy... simplification:
+                    // If player is moving down and player bottom is roughly near enemy top
+                    if (player.vy > 0 && player.y + player.h - player.vy < en.y + en.h * 0.5) {
+                        // Kill Enemy
+                        en.dead = true;
+                        player.vy = JUMP_POWER * 0.5; // Bounce
+                    } else {
+                        // Kill Player
+                        die();
+                    }
+                }
+            });
+
+
+
+            enemies = enemies.filter(e => !e.dead);
+
+            // Update Items
+            items.forEach(it => {
+                it.vy += GRAVITY;
+                it.x += it.vx;
+                checkCollisionX(it);
+                it.y += it.vy;
+                it.grounded = false;
+                checkCollisionY(it);
+
+                // Interact with Player
+                if (rectIntersect(player, it)) {
+                    if (it.type === 13) { // Mushroom
+                        player.isBig = true;
+                        player.y -= 10; // Avoid stuck in ground if growing
+                        player.h = 32; // Grow? TILE_SIZE is 32. Normal is 24.
+                        // Actually let's keep hitbox logic simple or it gets buggy.
+                        // Let's just say "isBig" gives power to break bricks.
+                        // Visual change only maybe?
+                        it.dead = true;
+                    }
+                }
+            });
+            items = items.filter(i => !i.dead);
+
+            // Collect Coins
+            // Check player center
+            let cx = Math.floor((player.x + player.w / 2) / TILE_SIZE);
+            let cy = Math.floor((player.y + player.h / 2) / TILE_SIZE);
+            if (levelMap[cy] && levelMap[cy][cx] === 8) {
+                levelMap[cy][cx] = 0;
+                // Score++;
+            }
+
+            // Check Goal
+            let pc = Math.floor((player.x + player.w / 2) / TILE_SIZE);
+            let pr = Math.floor((player.y + player.h / 2) / TILE_SIZE);
+            if (pc >= 0 && pc < COLS && pr >= 0 && pr < ROWS) {
+                if (levelMap[pr][pc] === 5) {
+                    win();
+                }
+            }
+        }
+
+        function rectIntersect(r1, r2) {
+            return !(r2.x > r1.x + r1.w ||
+                r2.x + r2.w < r1.x ||
+                r2.y > r1.y + r1.h ||
+                r2.y + r2.h < r1.y);
+        }
+
+        function checkCollisionX(obj) {
+            let left = Math.floor(obj.x / TILE_SIZE);
+            let right = Math.floor((obj.x + obj.w - 0.01) / TILE_SIZE);
+            let top = Math.floor(obj.y / TILE_SIZE);
+            let bottom = Math.floor((obj.y + obj.h - 0.01) / TILE_SIZE);
+
+            // Check blocks in possible tiles
+            for (let r = top; r <= bottom; r++) {
+                for (let c = left; c <= right; c++) {
+                    if (isSolid(r, c)) {
+                        if (obj.vx > 0) { // Moving Right
+                            obj.x = c * TILE_SIZE - obj.w;
+                            if (obj.type === 'goomba') {
+                                obj.vx *= -1;
+                            } else {
+                                obj.vx = 0;
+                            }
+                        } else if (obj.vx < 0) { // Moving Left
+                            obj.x = (c + 1) * TILE_SIZE;
+                            if (obj.type === 'goomba') {
+                                obj.vx *= -1;
+                            } else {
+                                obj.vx = 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function checkCollisionY(obj) {
+            let left = Math.floor(obj.x / TILE_SIZE);
+            let right = Math.floor((obj.x + obj.w - 0.01) / TILE_SIZE);
+            let top = Math.floor(obj.y / TILE_SIZE);
+            let bottom = Math.floor((obj.y + obj.h - 0.01) / TILE_SIZE);
+
+            for (let r = top; r <= bottom; r++) {
+                for (let c = left; c <= right; c++) {
+                    if (isSolid(r, c)) {
+                        if (obj.vy > 0) { // Falling
+                            obj.y = r * TILE_SIZE - obj.h;
+                            obj.grounded = true;
+                            obj.vy = 0;
+                        } else if (obj.vy < 0) { // Jumping
+                            obj.y = (r + 1) * TILE_SIZE;
+                            obj.vy = 0;
+                            if (obj === player) {
+                                checkBlockHit(r, c);
+                            }
+                        }
+                    }
+
+                    // Hazard Check (Spike) - Static check
+                    if (r >= 0 && r < ROWS && c >= 0 && c < COLS && levelMap[r][c] === 10) {
+                        // Simple bounding box overlap check with the spike tile
+                        let spikeR = { x: c * TILE_SIZE, y: r * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
+                        if (rectIntersect(obj, spikeR)) {
+                            if (obj === player) die();
+                            // Enemies ignore spikes for now? or die? Mario enemies typically ignore.
+                        }
+                    }
+                }
+            }
+        }
+
+        function isSolid(r, c) {
+            if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+            let t = levelMap[r][c];
+            return t === 1 || t === 4 || t === 6 || t === 7 || t === 9 || t === 99;
+            // 1:Ground, 4:Pipe, 6:Q, 7:Brick, 9:Hard, 99:Used
+        }
+
+        function die() {
+            player.dead = true;
+            // Simple respawn effect
+            ctx.fillStyle = 'red';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            setTimeout(() => togglePlayMode(true), 500);
+        }
+
+        function win() {
+            player.win = true;
+            // Simple visual win
+            setTimeout(() => {
+                alert("YOU WIN!");
+                togglePlayMode(true);
+            }, 100);
+        }
+
+        function drawGame() {
+            ctx.save();
+            ctx.translate(-Math.floor(cameraX), 0);
+
+            // Draw World
+            // Optimize: calculate visible column range
+            let startCol = Math.floor(cameraX / TILE_SIZE);
+            let endCol = startCol + (gameWidth / TILE_SIZE) + 1;
+            startCol = Math.max(0, startCol);
+            endCol = Math.min(COLS, endCol);
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = startCol; c < endCol; c++) {
+                    // Check if it's a static tile (Block, Platform, Goal)
+                    // Start and Enemy are dynamic, so don't draw tile from map in play mode
+                    // EXCEPT: We still want to see blocks/goals.
+                    let t = levelMap[r][c];
+                    // Draw Map Tiles (now including Bricks/QBlocks/Coins/Used)
+                    // Draw Map Tiles (now including Bricks/QBlocks/Coins/Used)
+                    if (t !== 0 && t !== 2 && t !== 3 && t !== 12 && t !== 13) {
+                        // Exclude entities: Player(2), Start(2), Enemy(3/11/12), Mushroom(13)
+                        // Wait, in play mode, coins are tiles unless dynamic.
+                        // For now keep coins as static map tiles unless we make them sprites.
+                        // Logic above removes coins from map when collected.
+                        drawTile(t, c * TILE_SIZE, r * TILE_SIZE);
+                    }
+                }
+            }
+
+            // Draw Player
+            if (!player.dead) {
+                ctx.fillStyle = player.isBig ? '#ef4444' : COLORS[2]; // Red if big
+                let h = player.isBig ? 32 : 24;
+                // Adjust draw position if size changed but hitbox didn't?
+                // For now let's just draw rect.
+                ctx.fillRect(player.x, player.y - (h - player.h), player.w, h); // Draw upward if bigger
+                // Face
+                ctx.fillStyle = '#000';
+                if (player.vx >= 0) {
+                    ctx.fillRect(player.x + 14, player.y + 6, 4, 4); // Eye
+                } else {
+                    ctx.fillRect(player.x + 6, player.y + 6, 4, 4);
+                }
+            }
+
+            // Draw Enemies
+            enemies.forEach(e => {
+                // Cull off-screen enemies
+                if (e.x + e.w < cameraX - 100 || e.x > cameraX + gameWidth + 100) return;
+
+                ctx.fillStyle = COLORS[3];
+                ctx.beginPath();
+                ctx.arc(e.x + 12, e.y + 12, 12, 0, Math.PI * 2);
+                ctx.fill();
+                // Eyes
+                ctx.fillStyle = 'white';
+                if (e.vx > 0) {
+                    ctx.fillRect(e.x + 14, e.y + 10, 4, 4);
+                    ctx.fillRect(e.x + 20, e.y + 10, 4, 4);
+                } else {
+                    ctx.fillRect(e.x + 0, e.y + 10, 4, 4);
+                    ctx.fillRect(e.x + 6, e.y + 10, 4, 4);
+                }
+            });
+
+            // Draw Items
+            items.forEach(it => {
+                drawTile(it.type, it.x, it.y);
+            });
+
+            ctx.restore();
+
+            // Draw UI (Score, etc if added later)
+        }
+
+        // --- Export Logic ---
+        function exportGame() {
+            // Serialize current level
+            const levelDataJSON = JSON.stringify(levelMap);
+
+            // Create the template
+            // We will basically inject the engine code but with a hardcoded levelMap and auto-start.
+
+            // Helper to get function source
+            // Note: This relies on the functions being available in global scope.
+
+            const template = `
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+    body { background: #1a1a1a; margin: 0; overflow: hidden; touch-action: none; }
+    canvas { background: #000; display: block; }
+    h1 { position: absolute; top: 10px; left: 10px; color: #fff; font-family: sans-serif; opacity: 0.5; margin: 0; pointer-events: none; }
+    
+    /* Mobile Controls */
+    .mobile-controls {
+        display: flex;
+        position: fixed;
+        bottom: 20px;
+        left: 20px;
+        right: 20px;
+        justify-content: space-between;
+        pointer-events: none;
+        z-index: 1000;
+    }
+    @media (min-width: 769px) { .mobile-controls { display: none; } }
+    .d-pad, .action-pad { pointer-events: auto; display: flex; gap: 15px; }
+    .mobile-btn {
+        width: 60px; height: 60px;
+        background: rgba(255, 255, 255, 0.2);
+        border: 2px solid rgba(255, 255, 255, 0.5);
+        border-radius: 50%;
+        color: white;
+        font-size: 24px;
+        display: flex; justify-content: center; align-items: center;
+        user-select: none; touch-action: none; -webkit-user-select: none;
+    }
+    .mobile-btn:active { background: rgba(255, 255, 255, 0.4); }
+</style>
+<title>My Level</title>
+</head>
+<body>
+<h1>My Custom Level</h1>
+<canvas id="gameCanvas"></canvas>
+
+<div class="mobile-controls">
+    <div class="d-pad">
+        <button class="mobile-btn" oncontextmenu="return false;" id="btnLeft">←</button>
+        <button class="mobile-btn" oncontextmenu="return false;" id="btnRight">→</button>
+    </div>
+    <div class="action-pad">
+        <button class="mobile-btn" oncontextmenu="return false;" id="btnAction">B</button>
+        <button class="mobile-btn" oncontextmenu="return false;" id="btnJump">A</button>
+    </div>
+</div>
+
+<script>
+    const TILE_SIZE = 32;
+    const ROWS = 20;
+    const COLS = 1000;
+    const GRAVITY = 0.5;
+    const FRIC = 0.8;
+    const ACCEL = 0.5;
+    const JUMP_POWER = -10;
+    const COLORS = ${JSON.stringify(COLORS)};
+    
+    // THE LEVEL
+    const levelMap = ${levelDataJSON};
+    
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    let player = { x: 0, y: 0, vx: 0, vy: 0, w: 24, h: 24, grounded: false, dead: false, win: false, isBig: false };
+    let enemies = [];
+    let items = [];
+    let keys = {};
+    let cameraX = 0;
+    
+    // Physics & Rendering Utils
+    ${rectIntersect.toString()}
+    ${checkCollisionX.toString()}
+    ${checkCollisionY.toString()}
+    ${isSolid.toString()}
+    ${drawTile.toString()}
+    ${checkBlockHit.toString()}
+    ${spawnItem.toString()}
+    
+    function setupMobileBtn(id, code) {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const handler = (val) => (e) => {
+            if (e.cancelable) e.preventDefault();
+            keys[code] = val;
+        };
+        btn.addEventListener('touchstart', handler(true), { passive: false });
+        btn.addEventListener('touchend', handler(false), { passive: false });
+        btn.addEventListener('mousedown', handler(true));
+        btn.addEventListener('mouseup', handler(false));
+        btn.addEventListener('mouseleave', handler(false));
+    }
+
+    function init() {
+        // Fullscreen
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+        
+        // Parse Spawn
+        let startFound = false;
+        enemies = [];
+        items = [];
+        for(let r=0; r<ROWS; r++) {
+            for(let c=0; c<COLS; c++) {
+                let tile = levelMap[r][c];
+                if(tile === 2) {
+                    player.x = c * TILE_SIZE + 4;
+                    player.y = r * TILE_SIZE + (TILE_SIZE - player.w);
+                    startFound = true;
+                } else if (tile === 3) {
+                    enemies.push({ x: c * TILE_SIZE, y: r * TILE_SIZE, w: 24, h: 24, vx: 1, vy: 0, type: 'goomba' });
+                } else if (tile === 12) {
+                     enemies.push({ x: c * TILE_SIZE + 4, y: r * TILE_SIZE + 8, w: 24, h: 24, vx: 0, vy: 0, type: 'piranha' });
+                } else if (tile === 13) {
+                    items.push({ x: c * TILE_SIZE, y: r * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE, vx: 1, vy: 0, type: 13 });
+                    levelMap[r][c] = 0;
+                }
+            }
+        }
+        if(!startFound) { player.x = 64; player.y = 64; }
+        
+        // Init Camera
+        cameraX = Math.max(0, Math.min(player.x - canvas.width / 2, (COLS * TILE_SIZE) - canvas.width));
+        
+        document.addEventListener('keydown', e => keys[e.code] = true);
+        document.addEventListener('keyup', e => keys[e.code] = false);
+        
+        setupMobileBtn('btnLeft', 'ArrowLeft');
+        setupMobileBtn('btnRight', 'ArrowRight');
+        setupMobileBtn('btnJump', 'Space');
+        setupMobileBtn('btnAction', 'KeyZ');
+        
+        loop();
+    }
+    
+    function loop() {
+        update();
+        render();
+        requestAnimationFrame(loop);
+    }
+    
+    function update() {
+        if(player.dead || player.win) {
+            if(player.dead && keys['Space']) location.reload();
+            return;
+        }
+        
+        // Player Physics
+        if (keys['ArrowLeft']) player.vx -= ACCEL;
+        if (keys['ArrowRight']) player.vx += ACCEL;
+        player.vx *= FRIC;
+        player.x += player.vx;
+        checkCollisionX(player);
+        
+        player.vy += GRAVITY;
+        player.y += player.vy;
+        player.grounded = false;
+        checkCollisionY(player);
+        
+        if (player.grounded && (keys['Space'] || keys['ArrowUp'] || keys['KeyZ'])) {
+            player.vy = JUMP_POWER;
+        }
+        
+        // Cam logic
+        let targetCamX = player.x + player.w/2 - canvas.width/2;
+            targetCamX = Math.max(0, Math.min(targetCamX, (COLS * TILE_SIZE) - canvas.width));
+            cameraX += (targetCamX - cameraX) * 0.1;
+        
+        if(player.y > canvas.height + 200) player.dead = true;
+        
+        // Coins check
+        let cx = Math.floor((player.x + player.w/2)/TILE_SIZE);
+        let cy = Math.floor((player.y + player.h/2)/TILE_SIZE);
+        if(levelMap[cy] && levelMap[cy][cx] === 8) {
+            levelMap[cy][cx] = 0;
+        }
+
+        // Enemy Logic
+        enemies.forEach(en => {
+            en.vy += GRAVITY;
+            en.x += en.vx;
+            checkCollisionX(en);
+            
+            en.y += en.vy;
+            en.grounded = false;
+            checkCollisionY(en);
+            
+            if (rectIntersect(player, en)) {
+                if (player.vy > 0 && player.y + player.h - player.vy < en.y + en.h * 0.5) {
+                   en.dead = true;
+                   player.vx = 0; 
+                   player.vy = JUMP_POWER * 0.5;
+                } else {
+                   if(player.isBig) {
+                       player.isBig = false; // Take damage
+                       player.vy = JUMP_POWER * 0.5;
+                   } else {
+                       player.dead = true;
+                   }
+                }
+            }
+        });
+        enemies = enemies.filter(e => !e.dead);
+        
+        // Items Logic
+        items.forEach(it => {
+            it.vy += GRAVITY;
+            it.x += it.vx;
+            checkCollisionX(it);
+            it.y += it.vy;
+            checkCollisionY(it);
+            
+            if (rectIntersect(player, it)) {
+                if (it.type === 13) { 
+                    player.isBig = true;
+                    it.dead = true;
+                }
+            }
+        });
+        items = items.filter(i => !i.dead);
+
+         // Win
+        let pc = Math.floor((player.x + 12) / TILE_SIZE);
+        let pr = Math.floor((player.y + 12) / TILE_SIZE);
+        if (pc >= 0 && pc < COLS && pr >= 0 && pr < ROWS) {
+            if (levelMap[pr][pc] === 5) {
+                player.win = true;
+                setTimeout(()=>alert("YOU WIN!"), 10);
+            }
+        }
+    }
+    
+    function render() {
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.save();
+        ctx.translate(-Math.floor(cameraX), 0);
+        
+        // Draw World
+        let startCol = Math.floor(cameraX / TILE_SIZE);
+        let endCol = startCol + (canvas.width / TILE_SIZE) + 1;
+        if(startCol<0) startCol=0;
+        if(endCol>COLS) endCol=COLS;
+        
+        for(let r=0; r<ROWS; r++) {
+            for(let c=startCol; c<endCol; c++) {
+                let t = levelMap[r][c];
+                if(t !== 0 && t !== 2 && t !== 3 && t !== 12 && t !== 13) drawTile(t, c*TILE_SIZE, r*TILE_SIZE);
+            }
+        }
+        
+         // Player
+        if(!player.dead) {
+            ctx.fillStyle = player.isBig ? '#ef4444' : COLORS[2];
+            let drawH = player.isBig ? 32 : 24;
+            ctx.fillRect(player.x, player.y - (drawH-player.h), player.w, drawH);
+             // Face
+            ctx.fillStyle = '#000';
+            let eyeY = player.y - (drawH-player.h) + 6;
+            if (player.vx >= 0) {
+                    ctx.fillRect(player.x + 14, eyeY, 4, 4); 
+            } else {
+                    ctx.fillRect(player.x + 6, eyeY, 4, 4);
+            }
+        }
+        
+        // Enemies
+        enemies.forEach(e => {
+            if(e.x + e.w < cameraX - 100 || e.x > cameraX + canvas.width + 100) return;
+             if(e.type === 'piranha') drawTile(12, e.x, e.y);
+            else drawTile(3, e.x, e.y);
+        });
+         // Items
+        items.forEach(it => {
+            drawTile(it.type, it.x, it.y);
+        });
+        
+        ctx.restore();
+        
+        if(player.dead) {
+            ctx.fillStyle = 'red';
+            ctx.font = '40px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2);
+            ctx.font = '20px sans-serif';
+            ctx.fillText('Tap or Space to Restart', canvas.width/2, canvas.height/2 + 40);
+        }
+        if(player.win) {
+            ctx.fillStyle = 'gold';
+            ctx.font = '40px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('YOU WIN!', canvas.width/2, canvas.height/2);
+        }
+    }
+    
+    // Tap to restart support
+    canvas.addEventListener('touchstart', (e) => {
+        if(player.dead) {
+            e.preventDefault();
+            location.reload();
+        }
+    });
+    
+    window.onload = init;
+<\/script>
+</body>
+</html>`;
+
+            const blob = new Blob([template], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'my_level.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+
+</html>
